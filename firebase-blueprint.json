@@ -1,0 +1,231 @@
+{
+  "entities": {
+    "Employee": {
+      "title": "Employee",
+      "description": "Details of a CSC employee or administrator.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique user ID (matching Auth UID or custom ID)" },
+        "name": { "type": "string", "description": "Full name of the employee" },
+        "mobile": { "type": "string", "description": "10-digit mobile number for login" },
+        "role": { "type": "string", "enum": ["admin", "employee"], "description": "Role determining permissions" },
+        "status": { "type": "string", "enum": ["active", "inactive"], "description": "Account status" },
+        "email": { "type": "string", "description": "Email address" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Account creation timestamp" }
+      },
+      "required": ["id", "name", "mobile", "role", "status"]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "description": "GPS-based attendance clock-in and clock-out logs.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Document ID (usually employeeId_YYYY-MM-DD)" },
+        "employeeId": { "type": "string", "description": "ID of the employee" },
+        "employeeName": { "type": "string", "description": "Name of the employee" },
+        "date": { "type": "string", "format": "date", "description": "Date of attendance (YYYY-MM-DD)" },
+        "loginTime": { "type": "string", "format": "date-time", "description": "Clock-in time" },
+        "loginLocation": { "type": "object", "description": "GPS coordinates at login" },
+        "logoutTime": { "type": "string", "format": "date-time", "description": "Clock-out time" },
+        "logoutLocation": { "type": "object", "description": "GPS coordinates at logout" },
+        "workingHours": { "type": "number", "description": "Total calculated working hours" },
+        "status": { "type": "string", "enum": ["On Time", "Late", "Absent"], "description": "Arrival status" }
+      },
+      "required": ["id", "employeeId", "employeeName", "date", "loginTime"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "CSC Service request transaction, pricing, profit and payment tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique transaction ID" },
+        "serviceId": { "type": "string", "description": "Unique identifier of pre-set service category" },
+        "serviceName": { "type": "string", "description": "Name of CSC service" },
+        "customerName": { "type": "string", "description": "Name of customer" },
+        "customerMobile": { "type": "string", "description": "10-digit customer mobile number" },
+        "serviceCharge": { "type": "number", "description": "Total charge paid by customer" },
+        "govtFee": { "type": "number", "description": "Government/Portal fee" },
+        "profitMargin": { "type": "number", "description": "Profit margin (ServiceCharge - GovtFee)" },
+        "employeeId": { "type": "string", "description": "Employee who registered the transaction" },
+        "employeeName": { "type": "string", "description": "Name of the employee" },
+        "status": { "type": "string", "enum": ["Pending", "In Progress", "Completed"], "description": "Service status" },
+        "paymentMode": { "type": "string", "enum": ["Cash", "Card", "UPI"], "description": "Chosen payment mode" },
+        "paymentStatus": { "type": "string", "enum": ["Unpaid", "Paid", "Refunded"], "description": "Payment status" },
+        "upiTxnId": { "type": "string", "description": "UPI Transaction ID" },
+        "upiApp": { "type": "string", "description": "UPI App used (PhonePe, GPay, Paytm, BharatPe, etc.)" },
+        "documentUrl": { "type": "string", "description": "URL of uploaded document" },
+        "documentName": { "type": "string", "description": "File name of uploaded customer document" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Timestamp of modification" }
+      },
+      "required": ["id", "serviceName", "customerName", "customerMobile", "serviceCharge", "govtFee", "profitMargin", "employeeId", "status", "paymentStatus"]
+    },
+    "Feedback": {
+      "title": "Feedback",
+      "description": "Customer feedback and satisfaction ratings.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique feedback ID or match transaction ID" },
+        "transactionId": { "type": "string", "description": "Associated transaction ID" },
+        "customerName": { "type": "string", "description": "Customer name" },
+        "rating": { "type": "number", "description": "Rating out of 5 stars" },
+        "comments": { "type": "string", "description": "Written review" },
+        "sentiment": { "type": "string", "enum": ["Positive", "Neutral", "Negative"], "description": "AI classified sentiment" },
+        "employeeId": { "type": "string", "description": "Employee who serviced the customer" },
+        "employeeName": { "type": "string", "description": "Employee's name" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Submission time" }
+      },
+      "required": ["id", "transactionId", "rating", "sentiment", "createdAt"]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "Customer complaints and issue tracking tickets.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique ticket ID" },
+        "ticketId": { "type": "string", "description": "Human-readable Ticket ID (COMP-XXXX)" },
+        "customerName": { "type": "string", "description": "Customer Full Name" },
+        "customerMobile": { "type": "string", "description": "10-digit customer mobile" },
+        "title": { "type": "string", "description": "Brief complaint title" },
+        "description": { "type": "string", "description": "Full details of the complaint" },
+        "status": { "type": "string", "enum": ["Open", "In Progress", "Resolved", "Closed"], "description": "Ticket status" },
+        "employeeId": { "type": "string", "description": "Assigned/Involved employee ID" },
+        "employeeName": { "type": "string", "description": "Involved employee Name" },
+        "replies": { "type": "array", "description": "List of system operations or responses" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Ticket creation time" }
+      },
+      "required": ["id", "ticketId", "customerName", "customerMobile", "title", "description", "status", "createdAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "CSC operation expenses like rent, internet, electricity or paper purchases.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Expense entry ID" },
+        "amount": { "type": "number", "description": "Voucher or payment amount" },
+        "category": { "type": "string", "description": "Expense purpose category" },
+        "description": { "type": "string", "description": "Details of purchase/payment" },
+        "date": { "type": "string", "format": "date", "description": "Date of expense" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp" }
+      },
+      "required": ["id", "amount", "category", "date"]
+    },
+    "Inventory": {
+      "title": "Inventory",
+      "description": "CSC supplies and physical stationeries stock tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Item ID" },
+        "name": { "type": "string", "description": "Name of stationery/assets" },
+        "stockIn": { "type": "number", "description": "Acquired quantity" },
+        "stockOut": { "type": "number", "description": "Consumed/Sold quantity" },
+        "minRequired": { "type": "number", "description": "Safety stock threshold for alerts" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Record timestamp" }
+      },
+      "required": ["id", "name", "stockIn", "stockOut", "minRequired"]
+    },
+    "Loyalty": {
+      "title": "Loyalty",
+      "description": "Customer reward points tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Customer mobile number used as key" },
+        "customerName": { "type": "string", "description": "Name of the customer" },
+        "points": { "type": "number", "description": "Loyalty rewards accumulated" },
+        "serviceCount": { "type": "number", "description": "Total successful bookings" }
+      },
+      "required": ["id", "customerName", "points", "serviceCount"]
+    },
+    "CommissionSummary": {
+      "title": "CommissionSummary",
+      "description": "Monthly commission status summary with base64 PDF report data for the employee.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique summary ID (usually employeeId_YYYY-MM)" },
+        "employeeId": { "type": "string", "description": "ID of the employee" },
+        "employeeName": { "type": "string", "description": "Name of the employee" },
+        "month": { "type": "string", "description": "Month designation (e.g. 2026-05)" },
+        "totalTxnsCount": { "type": "number", "description": "Quantity of forms completes" },
+        "totalProfitMargin": { "type": "number", "description": "Profits generated for CSC" },
+        "totalPayout": { "type": "number", "description": "Total commission + bonuses in INR" },
+        "pdfDataUrl": { "type": "string", "description": "Base64 encoded PDF report data" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Generation timestamp" }
+      },
+      "required": ["id", "employeeId", "employeeName", "month", "totalTxnsCount", "totalProfitMargin", "totalPayout", "pdfDataUrl", "createdAt"]
+    },
+    "InventoryAlert": {
+      "title": "InventoryAlert",
+      "description": "Logs of automated stock scarcity system notifications and simulated suppliers/admins email alerts dispatched when stock hits safety limit.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique alert log ID" },
+        "itemId": { "type": "string", "description": "ID of low stock item" },
+        "itemName": { "type": "string", "description": "Name of stationery or material" },
+        "currentStock": { "type": "number", "description": "Remaining units available" },
+        "minRequired": { "type": "number", "description": "Min safety stock limit" },
+        "recipientEmail": { "type": "string", "description": "Sender destination supplier/admin email" },
+        "emailSubject": { "type": "string", "description": "Constructed alert subject" },
+        "emailBody": { "type": "string", "description": "Main corporate body message detailing the scarcity" },
+        "status": { "type": "string", "description": "Status of simulated delivery channel (e.g. SENT, DELIVERED)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Trigger timestamp" }
+      },
+      "required": ["id", "itemId", "itemName", "currentStock", "minRequired", "recipientEmail", "emailSubject", "emailBody", "status", "createdAt"]
+    },
+    "EmployeeTask": {
+      "title": "EmployeeTask",
+      "description": "CSC business operations daily pending, in-progress or completed pending tasks tracked by employees and supervisor.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique task ID" },
+        "title": { "type": "string", "description": "Short summary title of the pending assignment" },
+        "description": { "type": "string", "description": "Full details or step requirements" },
+        "status": { "type": "string", "enum": ["Pending", "In Progress", "Completed"], "description": "Completion state of the task" },
+        "priority": { "type": "string", "enum": ["Low", "Medium", "High"], "description": "Priority severity level" },
+        "employeeId": { "type": "string", "description": "Involved employee member ID" },
+        "employeeName": { "type": "string", "description": "Involved employee name" },
+        "dueDate": { "type": "string", "format": "date", "description": "Target date of completion (YYYY-MM-DD)" },
+        "notes": { "type": "string", "description": "Continuous progress log notes or internal logs" },
+        "customerName": { "type": "string", "description": "Name of client associated (optional)" },
+        "customerMobile": { "type": "string", "description": "Mobile number of client associated (optional)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Modification timestamp" }
+      },
+      "required": ["id", "title", "description", "status", "employeeId", "createdAt", "updatedAt"]
+    },
+    "EmployeeEmail": {
+      "title": "EmployeeEmail",
+      "description": "CSC weekly performance summary email logs dispatched to employees.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "employeeId": { "type": "string" },
+        "employeeName": { "type": "string" },
+        "recipientEmail": { "type": "string" },
+        "subject": { "type": "string" },
+        "body": { "type": "string" },
+        "totalRevenue": { "type": "number" },
+        "completedTasksCount": { "type": "number" },
+        "averageRating": { "type": "number" },
+        "startDate": { "type": "string" },
+        "endDate": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "employeeId", "employeeName", "recipientEmail", "subject", "body", "totalRevenue", "completedTasksCount", "averageRating", "startDate", "endDate", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "employees": { "schema": "Employee", "description": "All system operators and admins" },
+    "attendance": { "schema": "Attendance", "description": "Attendance history log records" },
+    "transactions": { "schema": "Transaction", "description": "Detailed CSC transaction ledgers" },
+    "feedback": { "schema": "Feedback", "description": "Customer feedback rating database" },
+    "complaints": { "schema": "Complaint", "description": "Ticket based dispute resolution records" },
+    "expenses": { "schema": "Expense", "description": "Operational cost items tracking books" },
+    "inventory": { "schema": "Inventory", "description": "Stock count registry records" },
+    "loyalty": { "schema": "Loyalty", "description": "Loyalty rewards repository table" },
+    "inventory_alerts": { "schema": "InventoryAlert", "description": "Logged low-stock safety automated system alerts and mock email logs" },
+    "tasks": { "schema": "EmployeeTask", "description": "CSC business daily task sheets and assignments tracking logs" },
+    "employee_emails": { "schema": "EmployeeEmail", "description": "Weekly performance summary logs dispatched to employees" },
+    "employees/{employeeId}/summaries/{summaryId}": { "schema": "CommissionSummary", "description": "Saved employee monthly commission summaries with PDF documents" }
+  }
+}

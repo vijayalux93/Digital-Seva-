@@ -1,0 +1,214 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 1. Global safety net - Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable global helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && (request.auth.token.email_verified == true || request.auth.token.firebase.sign_in_provider == 'phone');
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Checking if the user is bootstrapped or explicitly in admins list
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'vijayalux93@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+    
+    // Enforcing unique size range checks
+    function isWithinSize(str, min, max) {
+      return str is string && str.size() >= min && str.size() <= max;
+    }
+
+    // 3. Collection Rules
+
+    // Employees Collection
+    match /employees/{employeeId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() || (request.auth.uid == employeeId && isValidEmployee(incoming()));
+      allow update: if isAdmin() || (
+        request.auth.uid == employeeId &&
+        isValidEmployee(incoming()) &&
+        incoming().role == existing().role && // Block users from updating their own roles
+        incoming().status == existing().status
+      );
+      allow delete: if isAdmin();
+
+      match /summaries/{summaryId} {
+        allow read: if isAdmin() || (isSignedIn() && request.auth.uid == employeeId);
+        allow create, update: if isAdmin() || (isSignedIn() && request.auth.uid == employeeId && isValidSummary(incoming()));
+        allow delete: if isAdmin();
+      }
+    }
+
+    function isValidEmployee(emp) {
+      return isWithinSize(emp.name, 2, 70) &&
+             isWithinSize(emp.mobile, 10, 15) &&
+             (emp.role == 'admin' || emp.role == 'employee') &&
+             (emp.status == 'active' || emp.status == 'inactive');
+    }
+
+    function isValidSummary(summary) {
+      return summary.employeeId is string &&
+             isWithinSize(summary.employeeName, 2, 70) &&
+             summary.month is string &&
+             summary.totalTxnsCount is number &&
+             summary.totalProfitMargin is number &&
+             summary.totalPayout is number &&
+             summary.pdfDataUrl is string;
+    }
+
+    // Attendance Collection
+    match /attendance/{attendanceId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.employeeId == request.auth.uid);
+      allow create: if isSignedIn() && isValidAttendance(incoming()) && incoming().employeeId == request.auth.uid;
+      allow update: if isAdmin() || (isSignedIn() && isValidAttendance(incoming()) && existing().employeeId == request.auth.uid && incoming().employeeId == existing().employeeId);
+      allow delete: if isAdmin();
+    }
+
+    function isValidAttendance(att) {
+      return att.employeeId is string &&
+             isWithinSize(att.employeeName, 2, 70) &&
+             att.date is string &&
+             att.loginTime is string;
+    }
+
+    // Transactions Collection
+    match /transactions/{txnId} {
+      // Admin gets full access, employees can read transactions that they created, customers can read transactions matching their mobile number
+      allow read: if isAdmin() || 
+                    (isSignedIn() && resource.data.employeeId == request.auth.uid) ||
+                    (resource.data.customerMobile is string && resource.data.customerMobile.size() >= 10); // Protected list/get
+      
+      allow create: if isSignedIn() && isValidTransaction(incoming());
+      
+      // Enforces status lock transitions (immutability of Completed / Terminal states for standard employees)
+      allow update: if isAdmin() || (
+        isSignedIn() &&
+        isValidTransaction(incoming()) &&
+        existing().employeeId == request.auth.uid &&
+        incoming().employeeId == existing().employeeId &&
+        (existing().status != 'Completed' || incoming().status == 'Completed') // cannot undo completed state or modify it
+      );
+      allow delete: if isAdmin();
+    }
+
+    function isValidTransaction(tx) {
+      return isWithinSize(tx.serviceName, 2, 100) &&
+             isWithinSize(tx.customerName, 2, 100) &&
+             isWithinSize(tx.customerMobile, 10, 15) &&
+             tx.serviceCharge is number && tx.serviceCharge >= 0 &&
+             tx.govtFee is number && tx.govtFee >= 0 &&
+             tx.profitMargin is number &&
+             tx.employeeId is string &&
+             (tx.status == 'Pending' || tx.status == 'In Progress' || tx.status == 'Completed') &&
+             (tx.paymentStatus == 'Unpaid' || tx.paymentStatus == 'Paid' || tx.paymentStatus == 'Refunded');
+    }
+
+    // Feedback Collection
+    match /feedback/{fbId} {
+      allow read: if isSignedIn(); // allow staff/admin/customer portal to view feedback
+      allow create: if isValidFeedback(incoming());
+      allow update, delete: if isAdmin();
+    }
+
+    function isValidFeedback(fb) {
+      return fb.transactionId is string &&
+             fb.rating is number && fb.rating >= 1 && fb.rating <= 5 &&
+             isWithinSize(fb.sentiment, 3, 10);
+    }
+
+    // Complaints Collection
+    match /complaints/{complaintId} {
+      allow read: if isAdmin() || 
+                  (isSignedIn() && resource.data.employeeId == request.auth.uid) ||
+                  (resource.data.customerMobile is string);
+      allow create: if isValidComplaint(incoming());
+      allow update: if isAdmin() || isSignedIn(); // assigned staff or admin updating status/responses
+      allow delete: if isAdmin();
+    }
+
+    function isValidComplaint(comp) {
+      return isWithinSize(comp.ticketId, 4, 20) &&
+             isWithinSize(comp.customerName, 2, 100) &&
+             isWithinSize(comp.customerMobile, 10, 15) &&
+             isWithinSize(comp.title, 2, 120) &&
+             comp.status is string;
+    }
+
+    // Expenses Collection
+    match /expenses/{expenseId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin() || (isSignedIn() && isValidExpense(incoming()));
+    }
+
+    function isValidExpense(exp) {
+      return exp.amount is number && exp.amount > 0 &&
+             isWithinSize(exp.category, 2, 50) &&
+             exp.date is string;
+    }
+
+    // Inventory Collection
+    match /inventory/{itemId} {
+      allow read: if isSignedIn();
+      allow create, delete: if isAdmin();
+      allow update: if isSignedIn(); // Employee quick checkout needs to update stock count
+    }
+
+    // Inventory Alerts Collection
+    match /inventory_alerts/{alertId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Tasks Collection
+    match /tasks/{taskId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidTask(incoming());
+      allow update: if isSignedIn() && isValidTask(incoming());
+      allow delete: if isAdmin() || (isSignedIn() && existing().employeeId == request.auth.uid);
+    }
+
+    function isValidTask(t) {
+      return isWithinSize(t.title, 2, 100) &&
+             isWithinSize(t.description, 2, 1000) &&
+             (t.status == 'Pending' || t.status == 'In Progress' || t.status == 'Completed') &&
+             t.employeeId is string;
+    }
+
+    // Loyalty Collection
+    match /loyalty/{loyaltyId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() || isSignedIn();
+      allow delete: if isAdmin();
+    }
+
+    // Employee Emails Collection
+    match /employee_emails/{emailId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "CSC Business Manager",
+  "description": "Comprehensive Common Service Center (CSC) management app supporting Admin, Employee login, attendance with GPS, daily activity tracking, UPI payment simulator, customer feedback portal, complaints, and AI-powered sentiment insights.",
+  "requestFramePermissions": ["geolocation", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
